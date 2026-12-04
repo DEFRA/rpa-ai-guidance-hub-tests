@@ -214,7 +214,7 @@ chosen the suite runs `all`, upload journey included.
    could not be published
 
 `npm run docker:test` runs the same image against the UI on the host, with
-LocalStack standing in for the S3 bucket, so the publish step is exercised
+floci standing in for the S3 bucket, so the publish step is exercised
 too. The image builds natively on both arm64 and amd64.
 
 The `mcr.microsoft.com/playwright` image in the `Dockerfile` must be the same

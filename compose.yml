@@ -1,4 +1,4 @@
-# Standalone run: the suite plus LocalStack as the S3 bucket it publishes to,
+# Standalone run: the suite plus floci as the S3 bucket it publishes to,
 # against a UI already running on the host (for example one started by
 # rpa-ai-guidance-hub-dev's `docker compose up`).
 services:
@@ -8,12 +8,12 @@ services:
       - ./allure-results:/app/allure-results
       - ./allure-report:/app/allure-report
     depends_on:
-      localstack:
+      floci:
         condition: service_healthy
     env_file:
       - 'compose/aws.env'
     environment:
-      S3_ENDPOINT: 'http://localstack:4566'
+      S3_ENDPOINT: 'http://floci:4566'
       RESULTS_OUTPUT_S3_PATH: 's3://test-results'
       ENVIRONMENT: local
       UI_BASE_URL: ${UI_BASE_URL:-http://host.docker.internal:3000}
@@ -24,21 +24,24 @@ services:
 
   # No published port: the suite reaches it over the network, and the dev
   # stack's floci already holds 4566 on the host.
-  localstack:
-    image: localstack/localstack:4.3.0@sha256:f3cb1a79f3add997575e859c3a2808e6dae4b0de836661de255baa2b576868f8
+  floci:
+    image: floci/floci@sha256:b604da97e8c481c407f8e8d3300a8317d68058ac757dfa2af15fd6c4e9d25c59 # 1.5.19-compat
     env_file:
       - 'compose/aws.env'
     environment:
-      LS_LOG: WARN
-      SERVICES: s3
-      LOCALSTACK_HOST: 127.0.0.1
+      FLOCI_DEFAULT_REGION: eu-west-2
     volumes:
-      - ./compose/localstack:/etc/localstack/init/ready.d
+      - ./compose/floci/start.d:/etc/floci/init/start.d:ro
     healthcheck:
-      test: [ "CMD", "stat", "/tmp/READY" ]
-      interval: 3s
-      start_period: 5s
-      retries: 3
+      # 99-ready.sh writes /tmp/READY once every start.d script has run.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "curl -s localhost:4566 && cat /tmp/READY"
+      interval: 5s
+      start_period: 30s
+      retries: 15
     networks:
       - journey-tests
 
