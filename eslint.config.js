@@ -1,38 +1,35 @@
-import { defineConfig } from 'eslint/config'
-import js from '@eslint/js'
-import globals from 'globals'
-import eslintPluginPrettier from 'eslint-plugin-prettier'
-import eslintConfigPrettier from 'eslint-config-prettier/flat'
-import { configs as wdioConfig } from 'eslint-plugin-wdio'
+import playwright from 'eslint-plugin-playwright'
+import neostandard from 'neostandard'
 
-export default defineConfig([
+// ESLint only reads a default export from its config file
+export default [
+  ...neostandard({
+    ignores: [
+      'allure-results/**',
+      'allure-report/**',
+      'test-results/**',
+      'playwright/**'
+    ]
+  }),
   {
-    ignores: ['allure-results/', 'allure-report/', 'docker/']
-  },
-
-  js.configs.recommended,
-
-  wdioConfig['flat/recommended'],
-
-  {
-    files: ['**/*.js'],
-    languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module',
-      globals: {
-        ...globals.node,
-        ...globals.mocha
-      }
-    },
-    plugins: {
-      prettier: eslintPluginPrettier
-    },
+    ...playwright.configs['flat/recommended'],
+    files: ['tests/e2e/**'],
     rules: {
-      'prettier/prettier': 'error',
-      'no-console': 'error',
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }]
+      ...playwright.configs['flat/recommended'].rules,
+      'playwright/missing-playwright-await': 'error',
+      'playwright/no-wait-for-timeout': 'error',
+      'playwright/no-networkidle': 'error',
+      'playwright/no-force-option': 'error',
+      'playwright/no-element-handle': 'error',
+      'playwright/no-eval': 'error',
+      'playwright/prefer-web-first-assertions': 'error',
+      'playwright/no-conditional-in-test': 'error',
+      'playwright/no-focused-test': 'error',
+      'playwright/valid-title': 'error',
+      // Shared checks that hold a test's assertions
+      'playwright/expect-expect': ['warn', {
+        assertFunctionNames: ['checkErrorState', 'checkPage']
+      }]
     }
-  },
-
-  eslintConfigPrettier
-])
+  }
+]

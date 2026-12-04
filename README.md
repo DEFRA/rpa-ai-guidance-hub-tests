@@ -1,96 +1,226 @@
-rpa-ai-guidance-hub-tests
+# rpa-ai-guidance-hub-tests
 
-The template to create a service that runs WDIO tests against an environment.
+Journey tests for the RPA AI Guidance Hub, run by the CDP Portal against a
+deployed environment.
 
-- [Local](#local)
-  - [Requirements](#requirements)
-    - [Node.js](#nodejs)
-  - [Setup](#setup)
-  - [Running local tests](#running-local-tests)
-  - [Debugging local tests](#debugging-local-tests)
-- [Production](#production)
-  - [Debugging tests](#debugging-tests)
-- [Licence](#licence)
-  - [About the licence](#about-the-licence)
+- browser tests with [Playwright](https://playwright.dev/), across Chromium,
+  Firefox and WebKit, desktop and mobile
+- accessibility checks against WCAG 2.2 AA with
+  [axe-core](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright)
+- [Allure](https://allurereport.org/) reports, published to S3 for the portal
 
-## Local Development
+## Requirements
 
-### Requirements
+- Node.js `>= v24` (`nvm use` picks up `.nvmrc`)
+- Docker, to run the suite in the same image CDP uses
+- The UI running on `http://localhost:3000`, for runs from this repo. The
+  easiest way is `docker compose up --build` in
+  [rpa-ai-guidance-hub-dev](https://github.com/DEFRA/rpa-ai-guidance-hub-dev).
 
-#### Node.js
+The usual way to run the suite is from rpa-ai-guidance-hub-dev with
+`uv run task journey`: it builds this image, starts the stack, and writes each
+run's report to `reports/journey/<timestamp>/` there.
 
-Please install [Node.js](http://nodejs.org/) `>= v24` and [npm](https://nodejs.org/) `>= v11`. You will find it
-easier to use the Node Version Manager [nvm](https://github.com/creationix/nvm)
-
-To use the correct version of Node.js for this application, via nvm:
-
-```bash
-nvm use
-```
-
-### Setup
-
-Install application dependencies:
+## Setup
 
 ```bash
-npm install
+npm ci
+cp .env.example .env
 ```
 
-### Running local tests
-
-Start application you are testing on the url specified in `baseUrl` [wdio.local.conf.js](wdio.local.conf.js)
+To run on the host rather than in Docker, also install the browsers:
 
 ```bash
-npm run test:local
+npx playwright install
 ```
 
-### Debugging local tests
+## Running the tests
+
+| Script                | What it does                                              |
+| --------------------- | --------------------------------------------------------- |
+| `npm test`            | Run every project against `UI_BASE_URL` on the host       |
+| `npm run test:debug`  | Step through with the Playwright inspector                |
+| `npm run test:ui`     | Open Playwright's UI mode                                 |
+| `npm run docker:test` | Build the CDP image and run the suite in it               |
+| `npm run report`      | Build the Allure report from `allure-results/`            |
+| `npm run report:open` | Open the Allure report                                    |
+| `npm run lint`        | Lint with neostandard                                     |
+
+Run a single browser by passing a project name from `playwright.config.js`:
 
 ```bash
-npm run test:local:debug
+npm test -- --project=chromium
 ```
 
-## Production
+Point the suite at a different UI with `UI_BASE_URL`:
 
-### Running the tests
+```bash
+UI_BASE_URL=http://localhost:3001 npm test
+```
 
-Tests are run from the CDP-Portal under the Test Suites section. Before any changes can be run, a new docker image must be built, this will happen automatically when a pull request is merged into the `main` branch.
-You can check the progress of the build under the actions section of this repository. Builds typically take around 1-2 minutes.
+### Profiles
 
-The results of the test run are made available in the portal.
+A profile picks which projects run. Set it with `PROFILE`, which the CDP
+Portal passes, or `JOURNEY_PROFILE`, which wins and is what
+rpa-ai-guidance-hub-dev passes. An unknown name stops the run and lists the
+profiles.
 
-## Requirements of CDP Environment Tests
+| Profile     | What it runs                                                  |
+| ----------- | ------------------------------------------------------------- |
+| `all`       | Every project below. The default                              |
+| `no-upload` | Every project, without `@upload`, so no guide gets a version  |
+| `upload`    | Only `@upload`, in `chrome`                                   |
 
-1. Your service builds as a docker container using the `.github/workflows/publish.yml`
-   The workflow tags the docker images allowing the CDP Portal to identify how the container should be run on the platform.
-   It also ensures its published to the correct docker repository.
+```bash
+PROFILE=no-upload npm test
+```
 
-2. The Dockerfile's entrypoint script should return exit code of 0 if the test suite passes or 1/>0 if it fails
+Each profile also runs `setup` and `discover`.
 
-3. Test reports should be published to S3 using the script in `./bin/publish-tests.sh`
+### Projects and tags
 
-## Running on GitHub
+| Project               | Runs                                                 |
+| --------------------- | ---------------------------------------------------- |
+| `setup`               | Signs in once and saves the session                  |
+| `discover`            | Finds the environment's guides and their sections    |
+| `chrome`              | Every journey, including `@upload`, at 1280 by 720   |
+| `edge`                | Every journey except `@upload`, with Edge's user agent |
+| `chrome:small-laptop` | Every journey except `@upload`, at 1024 by 640       |
+| `accessibility`       | `tests/e2e/accessibility/`, in Chrome only           |
 
-Alternatively you can run the test suite as a GitHub workflow.
-Test runs on GitHub are not able to connect to the CDP Test environments. Instead, they run the tests agains a version of the services running in docker.
-A docker compose `compose.yml` is included as a starting point, which includes the databases (mongodb, redis) and infrastructure (localstack) pre-setup.
+Chrome and Edge both run Playwright's own Chromium: branded Chrome and Edge
+have no Linux arm64 build, so they'd stop the image building on arm64. The
+small laptop is a 1280 by 800 screen at Windows' default 125% scaling, which
+puts it below the UI's 1100px layout breakpoint.
 
-Steps:
+| Tag           | Marks                                                      |
+| ------------- | ---------------------------------------------------------- |
+| `@signed-out` | Tests that need no sign-in, so they run anywhere           |
+| `@upload`     | The upload journey, which adds a version to a live guide   |
 
-1. Edit the compose.yml to include your services.
-2. Modify the scripts in docker/scripts to pre-populate the database, if required and create any localstack resources.
-3. Test the setup locally with `docker compose up` and `npm run test:github`
-4. Set up the workflow trigger in `.github/workflows/journey-tests`.
+Run a subset with `--grep`, or leave one out with `--grep-invert`:
 
-By default, the provided workflow will run when triggered manually from GitHub or when triggered by another workflow.
+```bash
+npm test -- --grep @signed-out
+npm test -- --project=chromium --grep-invert @upload
+```
 
-If you want to use the repository exclusively for running docker composed based test suites consider displaying the publish.yml workflow.
+## Signing in
 
-## BrowserStack
+`auth.setup.js` signs in with `GET /login`, without following the redirect,
+and saves the session to `playwright/.auth/user.json` (ignored by git and
+Docker). Every other project starts from that file.
 
-Two wdio configuration files are provided to help run the tests using BrowserStack in both a GitHub workflow (`wdio.github.browserstack.conf.js`) and from the CDP Portal (`wdio.browserstack.conf.js`).
-They can be run from npm using the `npm run test:browserstack` (for running via portal) and `npm run test:github:browserstack` (from GitHib runner).
-See the CDP Documentation for more details.
+- **Locally** the UI runs with `AUTH_PROVIDER=local` and signs in its dev
+  user straight away. Nothing to set.
+- **On CDP** the UI uses Entra, which a test can't complete. The suite sends
+  `PERF_TEST_SIGN_IN_SECRET` in the `x-perf-test-sign-in-secret` header, and
+  the UI signs in its perf test user instead. The UI honours it on
+  **perf-test only**, so signed-in journeys run there until the UI allows a
+  test sign-in elsewhere. Set the secret as a CDP Portal secret on this suite
+  (the same value as on the UI). The run stops at sign-in, with a message
+  saying so, if `ENVIRONMENT` is set and the secret is not.
+
+### One user for every test
+
+Every test signs in as the same user, so the suite runs on one worker
+(`workers: 1`). Tests that change the user's state put it back afterwards in
+a fixture's teardown: pins (`unpinnedGuide`), case bookmarks (`caseId`) and
+reading preferences (`savedReadingPreferences`). A guide unpinned and pinned
+again goes to the top of the user's pins. Raising `workers` needs a user per
+worker first.
+
+Tests never depend on a guide's title. The `discover` project lists every
+guide on the hub (after clearing its filters), checks the "N guides" heading
+against the links, leaves out `JOURNEY TEST` and `PERF TEST` guides, and reads
+each guide's sections into `playwright/.discovery/guides.json`. The `guides`,
+`knownGuide` and `searchTerms` fixtures come from that file, so the suite runs
+against whatever guides an environment has. Search terms are built as the
+perf suite builds them: titles and headings as phrases, and longer heading
+words alone.
+
+### The upload journey
+
+Uploads go live at once and the UI can't delete a guide, so
+`upload-guidance.test.js` adds a version to one guide, `JOURNEY TEST upload
+guide`, which it makes the first time it can't find it. Each version's title
+carries a unique token. It runs in Chromium only.
+
+## Accessibility
+
+The `accessibility` project runs the checks from the team's
+`accessibility-checks` Claude Code skill as Playwright tests, on every key
+page and error state:
+
+- axe-core with the WCAG 2.0, 2.1 and 2.2 A and AA rules
+- one h1, and no skipped heading levels
+- a visible focus style on every tab stop
+- no sideways scrolling at 320 pixels wide (reflow)
+- for error states: a title starting "Error:", focus on the error summary,
+  and summary links that point to real fields
+
+Targets under 24 by 24 pixels are added to the report as `small target`
+annotations rather than failures: links in a sentence and well-spaced
+controls are exempt, so check each by hand.
+
+Automated checks find only some problems. They don't replace testing with a
+keyboard and screen readers, or the audit a service needs before public beta.
+
+## Layout
+
+Tests follow the AICE testing standards: each file under `tests/e2e/` is
+named after the journey it drives, not after anything in the UI's source.
+
+```text
+tests/
+├── data/
+│   └── mock-guide.docx          # made-up guide for the upload journey
+├── e2e/
+│   ├── accessibility/           # the accessibility project
+│   ├── support/
+│   │   ├── pages/               # page helpers (factory functions)
+│   │   ├── sign-in.js
+│   │   ├── state.js             # reads and restores per-user state
+│   │   └── test.js              # test + expect with the suite's fixtures
+│   ├── auth.setup.js
+│   └── *.test.js                # one file per journey
+├── fixtures/                    # data factories
+└── helpers/
+    └── accessibility.js         # axe and the skill's checks
+```
+
+Import `test` and `expect` from `tests/e2e/support/test.js`, not from
+`@playwright/test`.
+
+## Running on CDP
+
+Tests run from the CDP Portal under Test Suites. The image is rebuilt by
+`.github/workflows/publish.yml` when a pull request merges into `main`.
+
+On CDP the platform sets `ENVIRONMENT`, which (unless it is `local`) switches the suite to
+`https://rpa-ai-guidance-hub-ui.<ENVIRONMENT>.cdp-int.defra.cloud`, turns on
+two retries and routes the browser through `HTTP_PROXY`.
+
+Choose the [profile](#profiles) in the Portal: it passes `PROFILE`. With none
+chosen the suite runs `all`, upload journey included.
+
+`entrypoint.sh` runs under `tini`, so a stop from the portal reaches it. It:
+
+1. runs Playwright, passing on any arguments (e.g. `--project=chromium`)
+2. builds the Allure report, even when tests fail or the run is stopped
+3. writes it to `REPORTS_DIR` (default `/app/allure-report`) and publishes
+   that to `RESULTS_OUTPUT_S3_PATH`, if it is set
+4. exits with Playwright's exit code, or 1 if the report was not written or
+   could not be published
+
+`npm run docker:test` runs the same image against the UI on the host, with
+floci standing in for the S3 bucket, so the publish step is exercised
+too. The image builds natively on both arm64 and amd64.
+
+The `mcr.microsoft.com/playwright` image in the `Dockerfile` must be the same
+version as `@playwright/test` in `package.json`. Dependabot raises them as
+separate pull requests, and the pull request check fails until both match:
+bump the other one on the same branch before merging.
 
 ## Licence
 
