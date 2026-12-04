@@ -7,9 +7,11 @@ node_modules
 npm-debug.log
 coverage
 .cache
-.png
+*.png
 allure-report/
 allure-results/
 test-results/
 playwright-report/
 .env
+playwright/.auth/
+playwright/.discovery/

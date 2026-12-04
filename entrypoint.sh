@@ -4,6 +4,8 @@
 # Arguments go to `playwright test`, e.g. --project=chromium.
 
 echo "run_id: ${RUN_ID:-<none>} in ${ENVIRONMENT:-local}"
+# playwright.config.js picks the projects; JOURNEY_PROFILE wins over PROFILE
+echo "profile: ${JOURNEY_PROFILE:-${PROFILE:-all}}"
 
 APP_DIR=$(cd "$(dirname "$0")" && pwd)
 RESULTS_DIR="${APP_DIR}/allure-results"
