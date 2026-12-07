@@ -9,7 +9,8 @@ import { noResultTerms } from '../../fixtures/search-terms.js'
 import { headingTermFor } from '../support/discovery.js'
 import { expect, signedOut, test } from '../support/test.js'
 
-// Each page's address, from the guide the run found
+// Each page's address, from the guide the run found, and the status it
+// answers with: 200 unless `status` says otherwise
 const signedInPages = [
   { name: 'the hub', path: () => '/hub' },
   {
@@ -37,7 +38,7 @@ const signedInPages = [
   },
   { name: 'cookies', path: () => '/cookies' },
   { name: 'index management', path: () => '/admin/search-index' },
-  { name: 'page not found', path: () => '/no-such-page' }
+  { name: 'page not found', path: () => '/no-such-page', status: 404 }
 ]
 
 /**
@@ -61,12 +62,19 @@ async function checkPage (page, testInfo) {
   }
 }
 
-for (const { name, path } of signedInPages) {
+for (const { name, path, status = 200 } of signedInPages) {
   test(`${name} passes the automated accessibility checks`, async ({
     knownGuide,
     page
   }, testInfo) => {
-    await page.goto(path(knownGuide))
+    const target = path(knownGuide)
+    const response = await page.goto(target)
+
+    // A lost session redirects every page here to the home page, which
+    // would pass the checks in place of the page meant
+    expect(response?.status()).toBe(status)
+    await expect(page).toHaveURL((url) =>
+      url.pathname === new URL(target, url).pathname)
     await expect(page).toHaveTitle(/ \| RPA Guidance Hub$/)
 
     await checkPage(page, testInfo)
@@ -79,7 +87,9 @@ test.describe('when not signed in', () => {
   test('the home page passes the automated accessibility checks', {
     tag: '@signed-out'
   }, async ({ page }, testInfo) => {
-    await page.goto('/')
+    const response = await page.goto('/')
+
+    expect(response?.status()).toBe(200)
     await expect(page).toHaveTitle('Home | RPA Guidance Hub')
 
     await checkPage(page, testInfo)

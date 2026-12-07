@@ -5,6 +5,9 @@ import { expect, signedOut, test } from './support/test.js'
 // must not be the session every other test shares
 test.use({ storageState: signedOut })
 
+// A trace would record the sign-in secret header and publish it in the report
+test.use({ trace: 'off' })
+
 test('signing in redirects to the hub', async ({ hubPage, page }) => {
   const response = await signIn(page)
 

@@ -17,6 +17,10 @@ services:
       RESULTS_OUTPUT_S3_PATH: 's3://test-results'
       ENVIRONMENT: local
       UI_BASE_URL: ${UI_BASE_URL:-http://host.docker.internal:3000}
+      # The UI tells the browser to upload to localhost:7337, which in this
+      # container is the container itself, so send uploads to the host's
+      CDP_UPLOADER_BROWSER_URL: ${CDP_UPLOADER_BROWSER_URL:-http://localhost:7337}
+      CDP_UPLOADER_URL: ${CDP_UPLOADER_URL:-http://host.docker.internal:7337}
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     networks:

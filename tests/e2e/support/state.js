@@ -87,10 +87,13 @@ async function setPinned (page, guide, pinned) {
     return
   }
 
-  const form = page.locator('form.app-pin-form')
-  const position = await form
-    .locator('input[name="position"]')
-    .getAttribute('value')
+  // The UI renders `position` only for a pinned guide; getAttribute would
+  // wait for it on an unpinned one, so look for it first
+  const positionInput = page
+    .locator('form.app-pin-form input[name="position"]')
+  const position = await positionInput.count() > 0
+    ? await positionInput.getAttribute('value')
+    : null
 
   await page.request.post('/pin-toggle', {
     form: {

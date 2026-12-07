@@ -88,6 +88,16 @@ const test = base.extend({
     await use({ ...guide, section: guide.sections[0] })
   },
 
+  // A guide with more than one page in the stepper format, whose first
+  // page links to a next. Skips the test when the environment has none.
+  multiPageGuide: async ({ guides }, use, testInfo) => {
+    const guide = guides.find((candidate) => candidate.pageCount > 1)
+
+    testInfo.skip(!guide, 'None of the guides discovered has more than one page')
+
+    await use(guide)
+  },
+
   // Puts the user's page width, guide format and guide information back
   // as they were, whatever the test changed
   savedReadingPreferences: async ({ context, knownGuide }, use) => {

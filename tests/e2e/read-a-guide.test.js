@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { headingTermFor } from './support/discovery.js'
+import { saveReadingPreferences } from './support/state.js'
 import { expect, test } from './support/test.js'
 
 test('a guide is titled and headed with its title from the hub', async ({
@@ -78,11 +79,11 @@ test.describe('when the reading preferences are restored afterwards', () => {
 
   test('the stepper format shows the guide a page at a time', async ({
     guidePage,
-    knownGuide,
+    multiPageGuide,
     page,
     savedReadingPreferences
   }) => {
-    await guidePage.goto(knownGuide)
+    await guidePage.goto(multiPageGuide)
 
     await guidePage.formatOption('Stepper').click()
 
@@ -114,7 +115,15 @@ test.describe('when the reading preferences are restored afterwards', () => {
     page,
     savedReadingPreferences
   }) => {
-    await guidePage.goto(knownGuide, {})
+    // Start closed, whatever the user left it as; the fixture restores it
+    await saveReadingPreferences(page.request, {
+      ...savedReadingPreferences,
+      informationShown: false
+    })
+    await guidePage.goto(knownGuide)
+    await expect(guidePage.informationToggle)
+      .toHaveAttribute('aria-expanded', 'false')
+
     await guidePage.informationToggle.click()
 
     await expect(guidePage.informationToggle)

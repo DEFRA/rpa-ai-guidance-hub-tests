@@ -34,7 +34,10 @@ const SECTION_NUMBER = /^(?:\d+(?:\.\d+)*\.?\s+)+/
  * @property {string} id - The guide's id.
  * @property {string} path - The guide's path, `/guides/{id}`.
  * @property {string} title - Its title, as the hub links it.
- * @property {Section[]} sections - Its sections, in contents order.
+ * @property {Section[]} sections - Its sections, in contents order,
+ *   sub-headings included.
+ * @property {number} pageCount - Its top-level sections, which the stepper
+ *   format shows one to a page.
  */
 
 /**

@@ -2,6 +2,9 @@ import { expect, test as setup } from '@playwright/test'
 
 import { AUTH_FILE, signIn } from './support/sign-in.js'
 
+// A trace would record the sign-in secret header and publish it in the report
+setup.use({ trace: 'off' })
+
 setup('signs in and saves the session', async ({ page }) => {
   const response = await signIn(page)
 

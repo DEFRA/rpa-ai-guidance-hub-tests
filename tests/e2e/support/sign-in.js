@@ -40,6 +40,11 @@ function signInHeaders (env) {
  * Signs a page's browser context in, without following the redirect, so a
  * hand-off to Entra fails here rather than on a page the proxy can't reach.
  *
+ * Call it only from a test with tracing off (`test.use({ trace: 'off' })`).
+ * A trace records every request a test makes, through any request context,
+ * headers included, and the report it is attached to is published, so a
+ * traced call would publish PERF_TEST_SIGN_IN_SECRET.
+ *
  * @param {import('@playwright/test').Page} page - The page to sign in.
  * @returns {Promise<import('@playwright/test').APIResponse>} The response
  *   to GET /login.

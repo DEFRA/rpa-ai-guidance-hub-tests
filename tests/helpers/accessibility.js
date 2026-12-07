@@ -51,7 +51,8 @@ const GOVUK_FRONTEND_EXCLUSIONS = [
 /**
  * @typedef {object} TabStop
  * @property {string} description - Its tag and accessible text.
- * @property {boolean} focusVisible - Whether a focus style shows.
+ * @property {boolean} focusVisible - Whether a focus style shows that it
+ *   doesn't show without focus.
  * @property {boolean} inline - Whether it sits inline in text.
  * @property {number} width - Its width in CSS pixels.
  * @property {number} height - Its height in CSS pixels.
@@ -152,20 +153,48 @@ async function tabStops (page) {
 
       // Some components draw the ring on a wrapper (:focus-within), so look
       // at the element and up to 3 of its parents
-      const showsFocus = (style) =>
-        (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) ||
-        style.boxShadow !== 'none' ||
-        style.backgroundColor === focusBackground
-
-      let focusVisible = false
+      const nodes = []
 
       for (
         let node = element, depth = 0;
-        node && depth < 4 && !focusVisible;
+        node && depth < 4;
         node = node.parentElement, depth++
       ) {
-        focusVisible = showsFocus(window.getComputedStyle(node))
+        nodes.push(node)
       }
+
+      // The styles a focus indicator is drawn with, copied: a computed
+      // style object changes as focus moves
+      const focusStyles = (node) => {
+        const style = window.getComputedStyle(node)
+
+        return {
+          outline: style.outlineStyle !== 'none' &&
+            parseFloat(style.outlineWidth) > 0
+            ? `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+            : 'none',
+          boxShadow: style.boxShadow,
+          background: style.backgroundColor
+        }
+      }
+
+      const focused = nodes.map(focusStyles)
+
+      // The same styles without focus, so a shadow or outline the control
+      // always has doesn't pass for a focus indicator. focusVisible: true
+      // keeps :focus-visible matching when focus goes back
+      element.blur()
+      const unfocused = nodes.map(focusStyles)
+      element.focus({ preventScroll: true, focusVisible: true })
+
+      // Visible, and only there while focused
+      const focusVisible = focused.some((style, i) =>
+        (style.outline !== 'none' &&
+          style.outline !== unfocused[i].outline) ||
+        (style.boxShadow !== 'none' &&
+          style.boxShadow !== unfocused[i].boxShadow) ||
+        (style.background === focusBackground &&
+          style.background !== unfocused[i].background))
 
       // Never read input values: one may hold something private
       const label = (element.innerText ||

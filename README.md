@@ -3,8 +3,8 @@
 Journey tests for the RPA AI Guidance Hub, run by the CDP Portal against a
 deployed environment.
 
-- browser tests with [Playwright](https://playwright.dev/), across Chromium,
-  Firefox and WebKit, desktop and mobile
+- browser tests with [Playwright](https://playwright.dev/), in Chrome and
+  Edge on desktop and Chrome on a small laptop
 - accessibility checks against WCAG 2.2 AA with
   [axe-core](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright)
 - [Allure](https://allurereport.org/) reports, published to S3 for the portal
@@ -49,7 +49,7 @@ npx playwright install
 Run a single browser by passing a project name from `playwright.config.js`:
 
 ```bash
-npm test -- --project=chromium
+npm test -- --project=chrome
 ```
 
 Point the suite at a different UI with `UI_BASE_URL`:
@@ -98,11 +98,13 @@ puts it below the UI's 1100px layout breakpoint.
 | `@signed-out` | Tests that need no sign-in, so they run anywhere           |
 | `@upload`     | The upload journey, which adds a version to a live guide   |
 
-Run a subset with `--grep`, or leave one out with `--grep-invert`:
+Run a subset with `--grep`, or leave one out with `--grep-invert`.
+`--grep` doesn't stop `setup` and `discover` running, so add `--no-deps` to
+run `@signed-out` tests where the suite can't sign in:
 
 ```bash
-npm test -- --grep @signed-out
-npm test -- --project=chromium --grep-invert @upload
+npm test -- --grep @signed-out --no-deps
+npm test -- --project=chrome --grep-invert @upload
 ```
 
 ## Signing in
@@ -206,7 +208,7 @@ chosen the suite runs `all`, upload journey included.
 
 `entrypoint.sh` runs under `tini`, so a stop from the portal reaches it. It:
 
-1. runs Playwright, passing on any arguments (e.g. `--project=chromium`)
+1. runs Playwright, passing on any arguments (e.g. `--project=chrome`)
 2. builds the Allure report, even when tests fail or the run is stopped
 3. writes it to `REPORTS_DIR` (default `/app/allure-report`) and publishes
    that to `RESULTS_OUTPUT_S3_PATH`, if it is set

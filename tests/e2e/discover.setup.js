@@ -56,12 +56,19 @@ setup('finds the guides the environment has', async ({ page }) => {
           heading: (anchor.textContent ?? '').replace(/\s+/g, ' ').trim()
         })))
 
+      // Sub-headings are in the contents too; only top-level entries are
+      // pages in the stepper format
+      const pageCount = await guidePage.contents
+        .locator('[data-guide-contents-page]')
+        .count()
+
       guides.push({
         id: link.path.split('/').pop(),
         path: link.path,
         title: link.title,
         sections: sections.filter((section) =>
-          section.anchor && section.heading)
+          section.anchor && section.heading),
+        pageCount
       })
     })
   }
