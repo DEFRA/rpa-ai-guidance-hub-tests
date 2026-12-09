@@ -1,5 +1,8 @@
-node_modules
-Dockerfile
-.git
-.github
-.husky
+# Allow-list: only what the image copies is sent to the build.
+*
+!package.json
+!package-lock.json
+!.npmrc
+!entrypoint.sh
+!playwright.config.js
+!tests/

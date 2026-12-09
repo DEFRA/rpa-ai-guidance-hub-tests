@@ -1,0 +1,86 @@
+# Dependabot configuration for automated dependency updates
+#
+# One grouped PR per ecosystem, weekly on Mondays at 10:30 Europe/London.
+# The 7-day cooldown matches min-release-age=7 in .npmrc, so Dependabot never
+# proposes a version npm would refuse to install.
+#
+# @playwright/test (npm) and the mcr.microsoft.com/playwright image (docker)
+# must move together, but arrive in separate PRs. The pull request check fails
+# when they differ: bump the other one on the same PR before merging.
+
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    open-pull-requests-limit: 10
+
+    cooldown:
+      default-days: 7
+
+    groups:
+      npm:
+        patterns:
+          - '*'
+
+    schedule:
+      interval: weekly
+      day: monday
+      time: '10:30'
+      timezone: 'Europe/London'
+
+    versioning-strategy: increase
+
+    allow:
+      - dependency-type: direct
+
+  - package-ecosystem: github-actions
+    directory: /
+
+    cooldown:
+      default-days: 7
+
+    groups:
+      github-actions:
+        patterns:
+          - '*'
+
+    schedule:
+      interval: weekly
+      day: monday
+      time: '10:30'
+      timezone: 'Europe/London'
+
+  - package-ecosystem: docker
+    directory: /
+
+    cooldown:
+      default-days: 7
+
+    groups:
+      docker:
+        patterns:
+          - '*'
+
+    schedule:
+      interval: weekly
+      day: monday
+      time: '10:30'
+      timezone: 'Europe/London'
+
+  - package-ecosystem: docker-compose
+    directory: /
+
+    cooldown:
+      default-days: 7
+
+    groups:
+      docker-compose:
+        patterns:
+          - '*'
+
+    schedule:
+      interval: weekly
+      day: monday
+      time: '10:30'
+      timezone: 'Europe/London'

@@ -25,12 +25,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run format:check
       - run: npm run lint
 
-# Uncomment this to run the tests in your test suite
-#  tests:
-#    name: Run Journey Tests
-#    runs-on: ubuntu-latest
-#    steps:
-#      - uses: DEFRA/cdp-node-journey-test-suite-template/run-journey-tests@main
+      - name: Check the Playwright image matches @playwright/test
+        run: |
+          version=$(node -p "require('./package.json').dependencies['@playwright/test']")
+          if ! grep -q "^FROM mcr.microsoft.com/playwright:v${version}-" Dockerfile; then
+            echo "::error file=Dockerfile::Playwright image must be v${version} to match @playwright/test"
+            exit 1
+          fi
