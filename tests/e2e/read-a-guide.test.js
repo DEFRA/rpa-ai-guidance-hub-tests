@@ -60,13 +60,23 @@ test('searching a guide for a missing word says there are no matches', async ({
 })
 
 test.describe('when the reading preferences are restored afterwards', () => {
+  // Each test starts from the opposite of what it chooses, whatever the
+  // user left it as, so a saved preference can't pass for a working switch;
+  // the fixture restores it
+
   test('a chosen page width is kept after a reload', async ({
     guidePage,
     knownGuide,
     page,
     savedReadingPreferences
   }) => {
+    await saveReadingPreferences(page.request, {
+      ...savedReadingPreferences,
+      width: 'standard'
+    })
     await guidePage.goto(knownGuide)
+    await expect(guidePage.widthOption('Standard'))
+      .toHaveAttribute('aria-pressed', 'true')
 
     await guidePage.widthOption('Wide').click()
     await page.reload()
@@ -83,30 +93,42 @@ test.describe('when the reading preferences are restored afterwards', () => {
     page,
     savedReadingPreferences
   }) => {
+    await saveReadingPreferences(page.request, {
+      ...savedReadingPreferences,
+      format: 'traditional'
+    })
     await guidePage.goto(multiPageGuide)
+    await expect(guidePage.formatOption('Traditional'))
+      .toHaveAttribute('aria-pressed', 'true')
+    await expect(guidePage.nextPage).toHaveCount(0)
 
     await guidePage.formatOption('Stepper').click()
 
     await expect(guidePage.formatOption('Stepper'))
       .toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('link', { name: /Next page/ }).or(
-      page.getByRole('button', { name: /Next page/ })
-    ).first()).toBeVisible()
+    await expect(guidePage.nextPage.first()).toBeVisible()
   })
 
   test('the traditional format shows no page navigation', async ({
     guidePage,
-    knownGuide,
+    multiPageGuide,
     page,
     savedReadingPreferences
   }) => {
-    await guidePage.goto(knownGuide)
+    await saveReadingPreferences(page.request, {
+      ...savedReadingPreferences,
+      format: 'stepper'
+    })
+    await guidePage.goto(multiPageGuide)
+    await expect(guidePage.formatOption('Stepper'))
+      .toHaveAttribute('aria-pressed', 'true')
+    await expect(guidePage.nextPage.first()).toBeVisible()
 
     await guidePage.formatOption('Traditional').click()
 
     await expect(guidePage.formatOption('Traditional'))
       .toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('link', { name: /Next page/ })).toHaveCount(0)
+    await expect(guidePage.nextPage).toHaveCount(0)
   })
 
   test('guide information shows the guide\'s details', async ({
@@ -115,7 +137,6 @@ test.describe('when the reading preferences are restored afterwards', () => {
     page,
     savedReadingPreferences
   }) => {
-    // Start closed, whatever the user left it as; the fixture restores it
     await saveReadingPreferences(page.request, {
       ...savedReadingPreferences,
       informationShown: false
@@ -123,6 +144,12 @@ test.describe('when the reading preferences are restored afterwards', () => {
     await guidePage.goto(knownGuide)
     await expect(guidePage.informationToggle)
       .toHaveAttribute('aria-expanded', 'false')
+
+    // The page saves the choice in the background; wait for it, so it can't
+    // land after the fixture has restored the user's own
+    const saved = page.waitForResponse((response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/guides/information')
 
     await guidePage.informationToggle.click()
 
@@ -132,6 +159,8 @@ test.describe('when the reading preferences are restored afterwards', () => {
       .toBeVisible()
     await expect(page.getByText('Owner email', { exact: true }))
       .toBeVisible()
+
+    await saved
   })
 })
 

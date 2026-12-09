@@ -106,23 +106,45 @@ async function setPinned (page, guide, pinned) {
 }
 
 /**
+ * The hidden `key` input of a case in the hub's side navigation.
+ *
+ * @param {import('@playwright/test').Page} page - A page showing the hub.
+ * @param {string} caseId - The case ID, such as W1234567.
+ * @returns {import('@playwright/test').Locator} The input.
+ */
+function caseKey (page, caseId) {
+  // The side navigation names a case only by its key in its forms
+  return page
+    .locator(`li[data-reorder-label="Case ${caseId}"]`)
+    .locator('input[name="key"]')
+    .first()
+}
+
+/**
+ * Whether the user has bookmarks under a case.
+ *
+ * @param {import('@playwright/test').Page} page - A signed-in page.
+ * @param {string} caseId - The case ID, such as W1234567.
+ * @returns {Promise<boolean>} True when the hub lists the case.
+ */
+async function hasCase (page, caseId) {
+  await page.goto('/hub')
+
+  return await caseKey(page, caseId).count() > 0
+}
+
+/**
  * Removes every bookmark under a case, if the user has that case.
  *
  * @param {import('@playwright/test').Page} page - A signed-in page.
  * @param {string} caseId - The case ID, such as W1234567.
  */
 async function removeCase (page, caseId) {
-  await page.goto('/hub')
-
-  // The side navigation names a case only by its key in its forms
-  const key = page
-    .locator(`li[data-reorder-label="Case ${caseId}"]`)
-    .locator('input[name="key"]')
-    .first()
-
-  if (await key.count() === 0) {
+  if (!await hasCase(page, caseId)) {
     return
   }
+
+  const key = caseKey(page, caseId)
 
   await page.request.post('/case-bookmarks/remove', {
     form: { key: await key.getAttribute('value') ?? '', returnTo: '/hub' }
@@ -130,6 +152,7 @@ async function removeCase (page, caseId) {
 }
 
 export {
+  hasCase,
   isPinned,
   readReadingPreferences,
   removeCase,

@@ -9,6 +9,7 @@ import { createGuidePage } from './pages/guide-page.js'
 import { createHubPage } from './pages/hub-page.js'
 import { createUploadJourney } from './pages/upload-journey.js'
 import {
+  hasCase,
   isPinned,
   readReadingPreferences,
   removeCase,
@@ -127,13 +128,17 @@ const test = base.extend({
     await page.close()
   },
 
-  // A case ID no one has used, whose bookmarks are removed afterwards
+  // A case ID the user doesn't have yet, whose bookmarks are removed
+  // afterwards. Checked first, so teardown never removes a case it didn't make
   caseId: async ({ context }, use) => {
-    const caseId = `W${String(randomInt(0, 10_000_000)).padStart(7, '0')}`
+    const page = await context.newPage()
+    let caseId
+
+    do {
+      caseId = `W${String(randomInt(0, 10_000_000)).padStart(7, '0')}`
+    } while (await hasCase(page, caseId))
 
     await use(caseId)
-
-    const page = await context.newPage()
 
     await removeCase(page, caseId)
     await page.close()

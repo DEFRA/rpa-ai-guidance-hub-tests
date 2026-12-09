@@ -16,6 +16,9 @@ services:
       S3_ENDPOINT: 'http://floci:4566'
       RESULTS_OUTPUT_S3_PATH: 's3://test-results'
       ENVIRONMENT: local
+      # Empty when unset, which playwright.config.js treats as `all`
+      PROFILE: ${PROFILE:-}
+      JOURNEY_PROFILE: ${JOURNEY_PROFILE:-}
       UI_BASE_URL: ${UI_BASE_URL:-http://host.docker.internal:3000}
       # The UI tells the browser to upload to localhost:7337, which in this
       # container is the container itself, so send uploads to the host's

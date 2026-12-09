@@ -84,7 +84,7 @@ async function readDiscoveredGuides () {
  * guide.
  *
  * @param {Guide[]} guides - The guides discovered.
- * @returns {SearchTerm[]} The terms, without repeats.
+ * @returns {SearchTerm[]} The terms, without repeats of a kind.
  */
 function termsFromGuides (guides) {
   /** @type {Map<string, SearchTerm>} */
@@ -96,7 +96,9 @@ function termsFromGuides (guides) {
    * @param {{ guideId?: string }} [extra]
    */
   const add = (term, kind, extra = {}) => {
-    const key = term.toLowerCase()
+    // Repeats are dropped within a kind only, so a heading that matches a
+    // title is still a heading; a title is kept per guide, for its id
+    const key = [kind, extra.guideId ?? '', term.toLowerCase()].join('|')
 
     if (!terms.has(key)) {
       terms.set(key, { term, kind, ...extra })

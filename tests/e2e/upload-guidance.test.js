@@ -9,6 +9,9 @@ import { expect, test } from './support/test.js'
 // The scan and the conversion each poll for up to 2 minutes
 const PROCESSING_TIMEOUT = 120_000
 
+// A retry would publish another version of the guide, so a run adds one only
+test.describe.configure({ retries: 0 })
+
 test('an editor uploads a version of the journey test guide and converts it', {
   tag: '@upload'
 }, async ({ page, uploadJourney }) => {

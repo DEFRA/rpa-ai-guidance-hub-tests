@@ -70,11 +70,18 @@ for (const { name, path, status = 200 } of signedInPages) {
     const target = path(knownGuide)
     const response = await page.goto(target)
 
-    // A lost session redirects every page here to the home page, which
-    // would pass the checks in place of the page meant
+    // A lost session redirects every page here to the home page, and a
+    // redirect that drops the query shows a different state, either of
+    // which would pass the checks in place of the page meant. The UI may
+    // add query values of its own.
     expect(response?.status()).toBe(status)
-    await expect(page).toHaveURL((url) =>
-      url.pathname === new URL(target, url).pathname)
+    await expect(page).toHaveURL((url) => {
+      const expected = new URL(target, url)
+
+      return url.pathname === expected.pathname &&
+        [...expected.searchParams].every(([name, value]) =>
+          url.searchParams.getAll(name).includes(value))
+    })
     await expect(page).toHaveTitle(/ \| RPA Guidance Hub$/)
 
     await checkPage(page, testInfo)

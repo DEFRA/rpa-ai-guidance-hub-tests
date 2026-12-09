@@ -18,7 +18,9 @@ const NARROW_VIEWPORT = { width: 320, height: 640 }
 // WCAG 2.2 target size, minimum (2.5.8)
 const MIN_TARGET_SIZE = 24
 
-const MAX_TAB_STOPS = 80
+// Enough for the hub listing every guide; a page with more fails the focus
+// check rather than passing on the stops it reached
+const MAX_TAB_STOPS = 250
 
 // GOV.UK Frontend's focus colour, used as a background on focused links
 const GOVUK_FOCUS_BACKGROUND = 'rgb(255, 221, 0)'
@@ -127,7 +129,8 @@ async function findHeadingProblems (page) {
  * Tabs through the page from the top, recording each stop once.
  *
  * @param {import('@playwright/test').Page} page - The page to tab through.
- * @returns {Promise<TabStop[]>} The stops, in tab order.
+ * @returns {Promise<{ stops: TabStop[], complete: boolean }>} The stops, in
+ *   tab order, and whether focus came back round before MAX_TAB_STOPS.
  */
 async function tabStops (page) {
   await page.evaluate(() => {
@@ -163,6 +166,9 @@ async function tabStops (page) {
         nodes.push(node)
       }
 
+      // `transparent` computes to rgba(0, 0, 0, 0)
+      const isTransparent = (color) => /^rgba\(.*,\s*0\)$/.test(color)
+
       // The styles a focus indicator is drawn with, copied: a computed
       // style object changes as focus moves
       const focusStyles = (node) => {
@@ -170,7 +176,8 @@ async function tabStops (page) {
 
         return {
           outline: style.outlineStyle !== 'none' &&
-            parseFloat(style.outlineWidth) > 0
+            parseFloat(style.outlineWidth) > 0 &&
+          !isTransparent(style.outlineColor)
             ? `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
             : 'none',
           boxShadow: style.boxShadow,
@@ -218,14 +225,14 @@ async function tabStops (page) {
     }, { focusBackground: GOVUK_FOCUS_BACKGROUND })
 
     if (!stop || seen.has(stop.key)) {
-      break
+      return { stops, complete: true }
     }
 
     seen.add(stop.key)
     stops.push(stop)
   }
 
-  return stops
+  return { stops, complete: false }
 }
 
 /**
@@ -233,14 +240,20 @@ async function tabStops (page) {
  * whether a style is easy to see, so tab through by hand as well.
  *
  * @param {import('@playwright/test').Page} page - The page to check.
- * @returns {Promise<string[]>} The stops with no visible focus.
+ * @returns {Promise<string[]>} The stops with no visible focus, and a note
+ *   when the page has too many stops to check them all.
  */
 async function findFocusIndicatorGaps (page) {
-  const stops = await tabStops(page)
+  const { stops, complete } = await tabStops(page)
 
-  return stops
-    .filter((stop) => !stop.focusVisible)
-    .map((stop) => stop.description)
+  return [
+    ...stops
+      .filter((stop) => !stop.focusVisible)
+      .map((stop) => stop.description),
+    ...(complete
+      ? []
+      : [`more than ${MAX_TAB_STOPS} tab stops; the rest were not checked`])
+  ]
 }
 
 /**
@@ -252,7 +265,7 @@ async function findFocusIndicatorGaps (page) {
  * @returns {Promise<string[]>} The small stops, with their sizes.
  */
 async function findSmallTargets (page) {
-  const stops = await tabStops(page)
+  const { stops } = await tabStops(page)
 
   return stops
     .filter((stop) => !stop.inline &&

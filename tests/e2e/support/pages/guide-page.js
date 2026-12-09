@@ -17,6 +17,8 @@ function createGuidePage (page) {
     pinButton: page.getByRole('button', { name: 'Pin guide', exact: true }),
     unpinButton: page.getByRole('button', { name: 'Unpin guide', exact: true }),
     informationToggle: page.getByRole('button', { name: 'Guide information' }),
+    // The stepper format's link to the guide's next page
+    nextPage: page.getByRole('link', { name: /Next page/ }),
 
     /**
      * @param {'Standard'|'Wide'|'Full width'} name - The width's button.
