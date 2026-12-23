@@ -16,10 +16,10 @@ test('searching for each guide\'s title lists that guide', async ({
       await expect(hubPage.searchResults).toBeVisible()
       await expect(hubPage.searchResults
         .locator(`a[href^="/guides/${guideId}"]`).first()).toBeVisible()
+      await expect(page)
+        .toHaveTitle(`Search results for ‘${term}’ | RPA Guidance Hub`)
     })
   }
-
-  await expect(page).toHaveTitle('RPA Guidance Hub | RPA Guidance Hub')
 })
 
 test('searching for a heading from a guide finds at least one guide', async ({

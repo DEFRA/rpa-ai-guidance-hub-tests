@@ -33,6 +33,11 @@ function createUploadJourney (page) {
 
   return {
     continueButton,
+    // The progress pages say when they are done, and wait to be moved on
+    scannedLink: page.getByRole('link', {
+      name: 'Continue to the guide\'s details'
+    }),
+    convertedLink: page.getByRole('link', { name: 'Continue', exact: true }),
     guideTitle,
     versionNumber,
     owner,

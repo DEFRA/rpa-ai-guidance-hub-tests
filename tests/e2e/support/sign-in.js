@@ -11,7 +11,7 @@ const AUTH_FILE = 'playwright/.auth/user.json'
  * Locally the UI signs in its dev user (AUTH_PROVIDER=local) and needs none.
  * On CDP the UI uses Entra, and signs in its perf test user only when the
  * request carries PERF_TEST_SIGN_IN_SECRET, which the UI honours on
- * perf-test alone.
+ * dev, test and perf-test only, with PERF_TEST_SIGN_IN_ENABLED set there.
  *
  * @param {NodeJS.ProcessEnv} env - The environment to read.
  * @returns {Record<string, string>} The headers to send.

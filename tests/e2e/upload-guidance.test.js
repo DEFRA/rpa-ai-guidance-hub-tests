@@ -30,9 +30,9 @@ test('an editor uploads a version of the journey test guide and converts it', {
   })
 
   await test.step('waits for the scan to finish', async () => {
-    await expect(page).toHaveURL(/\/upload-guide\/new-or-update$/, {
-      timeout: PROCESSING_TIMEOUT
-    })
+    await uploadJourney.scannedLink.click({ timeout: PROCESSING_TIMEOUT })
+
+    await expect(page).toHaveURL(/\/upload-guide\/new-or-update$/)
   })
 
   await test.step('chooses the guide the document updates', async () => {
@@ -91,9 +91,9 @@ test('an editor uploads a version of the journey test guide and converts it', {
   })
 
   await test.step('sees the guidance converted', async () => {
-    await expect(page).toHaveURL(/\/upload-guide\/converted$/, {
-      timeout: PROCESSING_TIMEOUT
-    })
+    await uploadJourney.convertedLink.click({ timeout: PROCESSING_TIMEOUT })
+
+    await expect(page).toHaveURL(/\/upload-guide\/converted$/)
     await expect(page.getByRole('heading', { level: 1 }))
       .toContainText('Guidance converted')
     await expect(page.getByRole('main')).toContainText(details.guideTitle)
