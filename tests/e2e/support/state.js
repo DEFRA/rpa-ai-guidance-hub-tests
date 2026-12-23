@@ -7,12 +7,42 @@
  * same form posts the pages make, so they work at any viewport.
  */
 
+// The UI's CSRF cookie, whose value each form post must repeat in a field of
+// the same name
+const CSRF_NAME = 'csrfToken'
+
 /**
  * @typedef {object} ReadingPreferences
  * @property {string} width - `standard`, `wide` or `full`.
  * @property {string} format - `traditional` or `stepper`.
  * @property {boolean} informationShown - Whether guide information is open.
  */
+
+/**
+ * Posts a form as a page would, with the session's CSRF token. Throws when
+ * the UI refuses it, so state that was not changed or restored fails the
+ * test rather than leaking into the next.
+ *
+ * @param {import('@playwright/test').APIRequestContext} request - Signed in.
+ * @param {string} path - Where the form posts to.
+ * @param {Record<string, string>} form - The form's fields.
+ */
+async function postForm (request, path, form) {
+  const { cookies } = await request.storageState()
+  const token = cookies.find(({ name }) => name === CSRF_NAME)?.value
+
+  if (!token) {
+    throw new Error(`No ${CSRF_NAME} cookie to post ${path} with`)
+  }
+
+  const response = await request.post(path, {
+    form: { ...form, [CSRF_NAME]: token }
+  })
+
+  if (!response.ok()) {
+    throw new Error(`POST ${path} answered ${response.status()}`)
+  }
+}
 
 /**
  * Reads the reading preferences a guide page was rendered with.
@@ -47,14 +77,17 @@ async function readReadingPreferences (page) {
 async function saveReadingPreferences (request, preferences) {
   const returnTo = '/hub'
 
-  await request.post('/guides/reading-width', {
-    form: { width: preferences.width, returnTo }
+  await postForm(request, '/guides/reading-width', {
+    width: preferences.width,
+    returnTo
   })
-  await request.post('/guides/format', {
-    form: { format: preferences.format, returnTo }
+  await postForm(request, '/guides/format', {
+    format: preferences.format,
+    returnTo
   })
-  await request.post('/guides/information', {
-    form: { shown: String(preferences.informationShown), returnTo }
+  await postForm(request, '/guides/information', {
+    shown: String(preferences.informationShown),
+    returnTo
   })
 }
 
@@ -95,13 +128,11 @@ async function setPinned (page, guide, pinned) {
     ? await positionInput.getAttribute('value')
     : null
 
-  await page.request.post('/pin-toggle', {
-    form: {
-      guideId: guide.id,
-      pin: String(pinned),
-      ...(position === null ? {} : { position }),
-      returnTo: guide.path
-    }
+  await postForm(page.request, '/pin-toggle', {
+    guideId: guide.id,
+    pin: String(pinned),
+    ...(position === null ? {} : { position }),
+    returnTo: guide.path
   })
 }
 
@@ -146,8 +177,9 @@ async function removeCase (page, caseId) {
 
   const key = caseKey(page, caseId)
 
-  await page.request.post('/case-bookmarks/remove', {
-    form: { key: await key.getAttribute('value') ?? '', returnTo: '/hub' }
+  await postForm(page.request, '/case-bookmarks/remove', {
+    key: await key.getAttribute('value') ?? '',
+    returnTo: '/hub'
   })
 }
 

@@ -36,6 +36,7 @@ test('sorting by oldest updated is kept in the address and the select', async ({
   await hubPage.goto()
 
   await hubPage.sort.selectOption({ label: 'Oldest updated' })
+  await hubPage.sortButton.click()
 
   await expect(page).toHaveURL(/[?&]sort=updated-oldest/)
   await expect(hubPage.sort).toHaveValue('updated-oldest')

@@ -62,20 +62,25 @@ UI_BASE_URL=http://localhost:3001 npm test
 
 A profile picks which projects run. Set it with `PROFILE`, which the CDP
 Portal passes, or `JOURNEY_PROFILE`, which wins and is what
-rpa-ai-guidance-hub-dev passes. An unknown name stops the run and lists the
-profiles.
+rpa-ai-guidance-hub-dev passes, in upper or lower case. An unknown name stops
+the run and lists the profiles.
 
-| Profile     | What it runs                                                  |
-| ----------- | ------------------------------------------------------------- |
-| `all`       | Every project below. The default                              |
-| `no-upload` | Every project, without `@upload`, so no guide gets a version  |
-| `upload`    | Only `@upload`, in `chrome`                                   |
+| Profile  | What it runs                                                     |
+| -------- | ---------------------------------------------------------------- |
+| `smoke`  | Every journey except the upload one, in `chrome` only            |
+| `full`   | `smoke`, plus the other browsers and the accessibility checks. The default |
+| `upload` | Only the upload journey, in Chrome                               |
+
+Uploads are opt-in, as in
+[rpa-ai-guidance-hub-perf-tests](https://github.com/DEFRA/rpa-ai-guidance-hub-perf-tests):
+they run only in `upload`, because each one leaves a version on a guide that
+the UI can't delete. No profile runs them beside other journeys.
 
 ```bash
-PROFILE=no-upload npm test
+PROFILE=upload npm test
 ```
 
-Each profile also runs `setup` and `discover`.
+Each profile runs `setup` first, and `smoke` and `full` also run `discover`.
 
 ### Projects and tags
 
@@ -83,10 +88,11 @@ Each profile also runs `setup` and `discover`.
 | --------------------- | ---------------------------------------------------- |
 | `setup`               | Signs in once and saves the session                  |
 | `discover`            | Finds the environment's guides and their sections    |
-| `chrome`              | Every journey, including `@upload`, at 1280 by 720   |
+| `chrome`              | Every journey except `@upload`, at 1280 by 720       |
 | `edge`                | Every journey except `@upload`, with Edge's user agent |
 | `chrome:small-laptop` | Every journey except `@upload`, at 1024 by 640       |
 | `accessibility`       | `tests/e2e/accessibility/`, in Chrome only           |
+| `upload`              | Only `@upload`, in the `upload` profile              |
 
 Chrome and Edge both run Playwright's own Chromium: branded Chrome and Edge
 have no Linux arm64 build, so they'd stop the image building on arm64. The
@@ -104,7 +110,7 @@ run `@signed-out` tests where the suite can't sign in:
 
 ```bash
 npm test -- --grep @signed-out --no-deps
-npm test -- --project=chrome --grep-invert @upload
+npm test -- --project=chrome
 ```
 
 ## Signing in
@@ -117,10 +123,12 @@ Docker). Every other project starts from that file.
   user straight away. Nothing to set.
 - **On CDP** the UI uses Entra, which a test can't complete. The suite sends
   `PERF_TEST_SIGN_IN_SECRET` in the `x-perf-test-sign-in-secret` header, and
-  the UI signs in its perf test user instead. The UI honours it on
-  **perf-test only**, so signed-in journeys run there until the UI allows a
-  test sign-in elsewhere. Set the secret as a CDP Portal secret on this suite
-  (the same value as on the UI). The run stops at sign-in, with a message
+  the UI signs in its perf test user instead, as it does for
+  [rpa-ai-guidance-hub-perf-tests](https://github.com/DEFRA/rpa-ai-guidance-hub-perf-tests).
+  The UI allows this on `dev`, `test` and `perf-test` only. In each, set
+  `PERF_TEST_SIGN_IN_ENABLED=true` on the UI, and `PERF_TEST_SIGN_IN_SECRET`
+  as a CDP Portal secret on both the UI and this suite, with the same value
+  of at least 32 characters. The run stops at sign-in, with a message
   saying so, if `ENVIRONMENT` is set and the secret is not.
 
 ### One user for every test
@@ -146,7 +154,7 @@ words alone.
 Uploads go live at once and the UI can't delete a guide, so
 `upload-guidance.test.js` adds a version to one guide, `JOURNEY TEST upload
 guide`, which it makes the first time it can't find it. Each version's title
-carries a unique token. It runs in Chromium only.
+carries a unique token. It runs only in the `upload` [profile](#profiles).
 
 ## Accessibility
 
@@ -204,7 +212,7 @@ On CDP the platform sets `ENVIRONMENT`, which (unless it is `local`) switches th
 two retries and routes the browser through `HTTP_PROXY`.
 
 Choose the [profile](#profiles) in the Portal: it passes `PROFILE`. With none
-chosen the suite runs `all`, upload journey included.
+chosen the suite runs `full`, which uploads nothing.
 
 `entrypoint.sh` runs under `tini`, so a stop from the portal reaches it. It:
 

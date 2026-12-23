@@ -23,30 +23,28 @@ const SMALL_LAPTOP = { width: 1024, height: 640 }
 // Written by auth.setup.js; every signed-in project starts from it
 const storageState = 'playwright/.auth/user.json'
 
-// The upload journey adds a version to a live guide each run, so it runs in
-// one browser only
+// The upload journey adds a version to a live guide each run, which the UI
+// can't delete, so only the `upload` profile runs it
 const upload = /@upload/
 
 // Accessibility checks are engine-independent and slow, so they run once
 const accessibility = /accessibility\/.*\.test\.js/
 
 /**
- * A browser project that signs in first and skips what runs elsewhere.
+ * A browser project that signs in and discovers guides first. It never runs
+ * the upload journey, whatever is passed to Playwright.
  *
  * @param {string} name - The project name.
  * @param {object} device - A Playwright device descriptor.
- * @param {{ uploads?: 'exclude'|'include'|'only' }} [options] - Whether to
- *   leave out @upload tests, run them with the rest, or run only them.
  * @returns {import('@playwright/test').Project} The project.
  */
-function browserProject (name, device, { uploads = 'exclude' } = {}) {
+function browserProject (name, device) {
   return {
     name,
     use: { ...device, storageState },
     dependencies: ['discover'],
     testIgnore: accessibility,
-    grep: uploads === 'only' ? upload : undefined,
-    grepInvert: uploads === 'exclude' ? upload : undefined
+    grepInvert: upload
   }
 }
 
@@ -68,34 +66,46 @@ const accessibilityProject = {
   testMatch: accessibility
 }
 
+// Finds the environment's guides, so no test depends on their titles
+const discoverProject = {
+  name: 'discover',
+  testMatch: /discover\.setup\.js/,
+  use: { ...chrome, storageState },
+  dependencies: ['setup']
+}
+
+// Makes its own guide, so it needs no others discovered
+const uploadProject = {
+  name: 'upload',
+  use: { ...chrome, storageState },
+  dependencies: ['setup'],
+  grep: upload
+}
+
 /**
- * The projects each profile runs, after signing in and discovering guides.
- * The CDP Portal passes only PROFILE, so each profile is one name.
+ * The projects each profile runs, after signing in. The CDP Portal passes
+ * only PROFILE, so each profile is one name. As in
+ * rpa-ai-guidance-hub-perf-tests, uploads run only in `upload`, and no
+ * profile runs them beside other journeys.
  */
 const PROFILES = {
-  // Every journey, as a full run
-  all: () => [
-    browserProject('chrome', chrome, { uploads: 'include' }),
-    browserProject('edge', edge),
-    browserProject('chrome:small-laptop', smallLaptop),
-    accessibilityProject
-  ],
-  // Every journey but the upload one, so nothing is added to any guide
-  'no-upload': () => [
+  // Every journey once, to prove the suite and environment work
+  smoke: [discoverProject, browserProject('chrome', chrome)],
+  // Every journey in every browser, and the accessibility checks
+  full: [
+    discoverProject,
     browserProject('chrome', chrome),
     browserProject('edge', edge),
     browserProject('chrome:small-laptop', smallLaptop),
     accessibilityProject
   ],
-  // Only the upload journey, in one browser
-  upload: () => [
-    browserProject('chrome', chrome, { uploads: 'only' })
-  ]
+  upload: [uploadProject]
 }
 
 // CDP passes PROFILE, chosen in the Portal; rpa-ai-guidance-hub-dev passes
-// JOURNEY_PROFILE, which wins
-const profile = process.env.JOURNEY_PROFILE || process.env.PROFILE || 'all'
+// JOURNEY_PROFILE, which wins. Either can be in upper or lower case.
+const profile = (process.env.JOURNEY_PROFILE || process.env.PROFILE || 'full')
+  .toLowerCase()
 
 if (!Object.hasOwn(PROFILES, profile)) {
   throw new Error(`Unknown profile '${profile}'. Expected one of: ${
@@ -132,14 +142,7 @@ export default defineConfig({
 
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.js/ },
-    // Finds the environment's guides, so no test depends on their titles
-    {
-      name: 'discover',
-      testMatch: /discover\.setup\.js/,
-      use: { ...chrome, storageState },
-      dependencies: ['setup']
-    },
-    ...PROFILES[profile]()
+    ...PROFILES[profile]
   ],
 
   timeout: 60_000,

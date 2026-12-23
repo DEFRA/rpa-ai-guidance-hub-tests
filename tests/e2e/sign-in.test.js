@@ -19,18 +19,21 @@ test('signing in redirects to the hub', async ({ hubPage, page }) => {
   await expect(hubPage.heading).toHaveText('RPA Guidance hub')
 })
 
-test('signing out returns to the home page and ends the session', async ({
-  hubPage,
-  page
-}) => {
+test('signing out ends the session', async ({ hubPage, page }) => {
   await signIn(page)
   await hubPage.goto()
 
-  await page.getByRole('link', { name: 'Sign out' }).click()
+  const signOut = page.getByRole('link', { name: 'Sign out' })
 
-  await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { level: 1 }))
-    .toHaveText('Guidance hub')
+  await expect(signOut).toHaveAttribute('href', '/logout')
+
+  // Not clicked: on CDP the UI redirects to Entra's own sign-out, which the
+  // tests don't depend on. Locally it redirects to the home page.
+  const response = await page.request.get('/logout', { maxRedirects: 0 })
+
+  expect(response.status()).toBe(302)
+  expect(response.headers().location)
+    .toMatch(/^\/$|\/oauth2\/v2\.0\/logout\?post_logout_redirect_uri=/)
 
   await page.goto('/hub')
 

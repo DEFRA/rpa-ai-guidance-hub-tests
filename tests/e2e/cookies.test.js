@@ -10,6 +10,6 @@ test('the cookies page lists the sign-in cookie', {
   await page.goto('/cookies')
 
   await expect(page).toHaveTitle('Cookies | RPA Guidance Hub')
-  await expect(page.getByRole('row').filter({ hasText: 'sid' }))
+  await expect(page.getByRole('row').filter({ hasText: 'userSessionCookie' }))
     .toContainText('Keeps you signed in')
 })

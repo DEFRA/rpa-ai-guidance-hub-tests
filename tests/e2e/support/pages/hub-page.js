@@ -20,6 +20,7 @@ function createHubPage (page) {
     // Search answers in a column of its own, also without a landmark
     searchResults: page.locator('#search-results'),
     sort: page.getByLabel('Sort by:'),
+    sortButton: main.getByRole('button', { name: 'Sort', exact: true }),
     errorSummary: page.getByRole('alert'),
 
     /**
