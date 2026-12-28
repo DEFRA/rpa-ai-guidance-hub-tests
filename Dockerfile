@@ -2,11 +2,11 @@
 
 # Noble no longer packages the AWS CLI, and the installer zip is per-arch; the
 # official image is multi-arch, so its self-contained install is copied out.
-FROM amazon/aws-cli:2.42.3@sha256:271de464e935f765aa2afb6ec69881e9f4a9afd3e978214a2b5f5ddcbbc161b5 AS aws-cli
+FROM amazon/aws-cli:2.44.5@sha256:ac9e777bb646806860458cb4f10d89301e3208f3c0e8d44dc20fc47af12d0835 AS aws-cli
 
 # Must match @playwright/test in package.json: the pull request check fails
 # if they differ.
-FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
 # Root: pwuser can't write to compose's bind-mounted report folders.
 USER root
