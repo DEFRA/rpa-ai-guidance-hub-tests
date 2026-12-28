@@ -32,7 +32,7 @@ services:
   # No published port: the suite reaches it over the network, and the dev
   # stack's floci already holds 4566 on the host.
   floci:
-    image: floci/floci@sha256:b604da97e8c481c407f8e8d3300a8317d68058ac757dfa2af15fd6c4e9d25c59 # 1.5.19-compat
+    image: floci/floci@sha256:a1e100040c3930a17ac3cf475a26688bd9c11b87ddfed37a3064259312338687 # 1.5.19-compat
     env_file:
       - 'compose/aws.env'
     environment:
